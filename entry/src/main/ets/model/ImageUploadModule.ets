@@ -45,20 +45,25 @@ class ImageUploadModule {
   }
 
   // 拿到地址, 拷贝到应用的缓存目录. 然后上传图片
-  fileCopies(ImagePath: string, name: string): request.File {
-    const file = fileIo.openSync(ImagePath, fileIo.OpenMode.READ_ONLY);
-    const filename = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const extension = ImagePath.slice(ImagePath.lastIndexOf(".") + 1);
-    const copyThePath = `${getContext().cacheDir}/${filename}.${extension}`;
+  async fileCopies(ImagePath: string, name: string): Promise<request.File> {
+    const filename: string = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const extension: string = ImagePath.slice(ImagePath.lastIndexOf(".") + 1);
+    const copyThePath: string = `${getContext().cacheDir}/${filename}.${extension}`;
     console.log(copyThePath);
-    fileIo.copyFileSync(file.fd, copyThePath);
+    const file: fileIo.File = await fileIo.open(ImagePath, fileIo.OpenMode.READ_ONLY);
+    try {
+      await fileIo.copyFile(file.fd, copyThePath);
+    } finally {
+      await fileIo.close(file);
+    }
 
-    return {
+    const uploadFile: request.File = {
       filename: `${filename}.${extension}`,
       type: extension,
       name: name,
       uri: `internal://cache/${filename}.${extension}`
     };
+    return uploadFile;
   }
 
   // 上传图片
@@ -99,7 +104,7 @@ class ImageUploadModule {
 
     const files: request.File[] = [];
     for (let i = 0; i < paths.length; i++) {
-      files.push(this.fileCopies(paths[i], name));
+      files.push(await this.fileCopies(paths[i], name));
       console.log('ImageFile', files[i].filename, files[i]);
     }
 
